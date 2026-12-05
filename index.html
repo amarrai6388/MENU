@@ -20,6 +20,7 @@ h2{font-family:Georgia,serif;color:var(--wine);font-size:23px;margin:22px 0 10px
 label{display:block;font-size:12px;font-weight:700;margin:10px 0 5px}input,textarea,select{width:100%;padding:11px;border:1px solid #d9c8b5;border-radius:9px;font:inherit;background:#fff}textarea{min-height:65px;resize:vertical}.checkout{width:100%;border:0;border-radius:11px;background:#16834b;color:white;padding:14px;font-weight:900;font-size:15px;cursor:pointer}.hint{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
 footer{text-align:center;background:var(--wine);color:#f7e8d3;padding:20px;font-size:12px;line-height:1.7}footer strong{color:var(--gold)}
 @media(min-width:600px){.wrap{padding:22px}.item{padding:14px}.name{font-size:16px}}
+.sticky-cart{position:fixed;z-index:20;bottom:12px;left:50%;transform:translateX(-50%);width:min(92%,520px);display:flex;justify-content:space-between;align-items:center;gap:12px;background:#27100f;color:white;padding:12px 15px;border:1px solid #dcae48;border-radius:14px;box-shadow:0 8px 28px #0004}.sticky-cart button{background:var(--gold);color:#27100f;border:0;border-radius:9px;padding:10px 14px;font-weight:900}.cart{scroll-margin-top:16px;margin-bottom:88px}.map-hint{font-size:11px;color:var(--muted);line-height:1.45;margin:5px 0 8px}.cartrow .qty button{cursor:pointer;min-width:28px}.added-toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#16834b;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;font-weight:700;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}.added-toast.show{opacity:1}
 </style>
 </head>
 <body>
@@ -40,12 +41,14 @@ footer{text-align:center;background:var(--wine);color:#f7e8d3;padding:20px;font-
     <label for="customer">Your name *</label><input id="customer" placeholder="Enter your name" autocomplete="name">
     <label for="phone">Your contact number *</label><input id="phone" type="tel" placeholder="10-digit mobile number" autocomplete="tel">
     <label for="address">Hostel / PG / delivery address *</label><textarea id="address" placeholder="Hostel or PG name, building, room number and landmark"></textarea>
+    <label for="locationLink">Live location link (recommended)</label><input id="locationLink" type="url" inputmode="url" placeholder="Paste your Google Maps location-sharing link"><div class="map-hint">For accurate delivery: open Google Maps → tap your location → Share → Copy link, then paste it here. Also include hostel/PG name, room number and landmark in the address above.</div>
     <label for="delivery">Order type</label><select id="delivery"><option>Home delivery</option><option>Pickup</option></select>
     <label for="notes">Special instructions (optional)</label><textarea id="notes" placeholder="Any preferences or instructions?"></textarea>
-    <button class="checkout" onclick="sendOrder()">ORDER ON WHATSAPP</button>
-    <div class="hint">No online payment is collected on this page. Your order is placed as a WhatsApp request and is confirmed by the kitchen. Delivery charges, if any, will be confirmed before preparation.</div>
+    <button class="checkout" onclick="sendOrder()">SEND ORDER ON WHATSAPP</button>
+    <div class="hint">No payment is collected on this page yet. The kitchen will confirm your order and share its official payment method/link. Do not pay an unverified account. Delivery charges, if any, will be confirmed before preparation.</div>
   </section>
 </main>
+<div class="sticky-cart" aria-live="polite"><span id="stickySummary">0 items · ₹0</span><button onclick="document.querySelector('.cart').scrollIntoView({behavior:'smooth'})">VIEW CART</button></div><div id="toast" class="added-toast" role="status">Added to cart</div>
 <footer><strong>MIDNIGHT MUNCH KITCHEN</strong><br>Questions or direct orders: <strong>6388914549</strong><br>Find us on Swiggy & Zomato</footer>
 <script>
 const products = [
@@ -68,7 +71,7 @@ products.forEach(p=>{
  el.innerHTML=`<div class="itemmain"><div class="name">${p.name}</div><div class="desc">${p.desc}</div></div><div class="price">₹${p.price}</div><button class="add" aria-label="Add ${p.name}" onclick="change(${p.id},1)">ADD +</button>`;
  menu.appendChild(el);
 });
-function change(id,delta){cart[id]=(cart[id]||0)+delta;if(cart[id]<=0)delete cart[id];renderCart();}
+function change(id,delta){cart[id]=(cart[id]||0)+delta;if(cart[id]<=0)delete cart[id];renderCart();if(delta>0){const t=document.getElementById('toast');t.textContent='Added '+products.find(p=>p.id===id).name+' to your cart';t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),1300);}}
 function renderCart(){
  const host=document.getElementById('cartItems');host.innerHTML='';let total=0,has=false;
  products.forEach(p=>{let q=cart[p.id]||0;if(!q)return;has=true;total+=q*p.price;
@@ -78,16 +81,19 @@ function renderCart(){
  if(!has){host.className='empty';host.textContent='Your cart is empty. Add something delicious!';}
  else host.className='';
  document.getElementById('total').textContent='₹'+total;
+ const count=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('stickySummary').textContent=count+' item'+(count===1?'':'s')+' · ₹'+total;
 }
 function sendOrder(){
  const chosen=products.filter(p=>cart[p.id]);
  if(!chosen.length){alert('Please add at least one item to your cart.');return;}
  const name=document.getElementById('customer').value.trim(),phone=document.getElementById('phone').value.trim(),address=document.getElementById('address').value.trim();
  if(!name||!phone||!address){alert('Please enter your name, contact number and delivery address.');return;}
+ if(!/^[6-9]\d{9}$/.test(phone.replace(/\D/g,''))){alert('Please enter a valid 10-digit Indian mobile number.');return;}
+ const locationLink=document.getElementById('locationLink').value.trim();if(locationLink){try{const u=new URL(locationLink);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch(e){alert('Please paste a valid Google Maps / location-sharing URL, or leave it blank.');return;}}
  const total=chosen.reduce((s,p)=>s+p.price*cart[p.id],0);
  let msg=`Hello Midnight Munch Kitchen! I would like to place an order:\n\n`;
  chosen.forEach(p=>msg+=`• ${p.name} x ${cart[p.id]} = ₹${p.price*cart[p.id]}\n`);
- msg+=`\nTotal: ₹${total}\nName: ${name}\nCustomer phone: ${phone}\nAddress: ${address}\nOrder type: ${document.getElementById('delivery').value}`;
+ msg+=`\nTotal: ₹${total}\nName: ${name}\nCustomer phone: ${phone}\nAddress: ${address}\nLive location link: ${locationLink||'Not provided'}\nOrder type: ${document.getElementById('delivery').value}`;
  const notes=document.getElementById('notes').value.trim();if(notes)msg+=`\nInstructions: ${notes}`;
  msg+='\n\nPlease confirm availability and delivery charges.';
  window.open('https://wa.me/916388914549?text='+encodeURIComponent(msg),'_blank');
