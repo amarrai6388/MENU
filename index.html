@@ -44,8 +44,8 @@ footer{text-align:center;background:var(--wine);color:#f7e8d3;padding:20px;font-
     <label for="locationLink">Live location link (recommended)</label><input id="locationLink" type="url" inputmode="url" placeholder="Paste your Google Maps location-sharing link"><div class="map-hint">For accurate delivery: open Google Maps → tap your location → Share → Copy link, then paste it here. Also include hostel/PG name, room number and landmark in the address above.</div>
     <label for="delivery">Order type</label><select id="delivery"><option>Home delivery</option><option>Pickup</option></select>
     <label for="notes">Special instructions (optional)</label><textarea id="notes" placeholder="Any preferences or instructions?"></textarea>
-    <button class="checkout" onclick="sendOrder()">SEND ORDER ON WHATSAPP</button>
-    <div class="hint">No payment is collected on this page yet. The kitchen will confirm your order and share its official payment method/link. Do not pay an unverified account. Delivery charges, if any, will be confirmed before preparation.</div>
+    <label for="payment">Payment method</label><select id="payment" onchange="paymentView()"><option value="cod">Pay on delivery / pickup</option><option value="upi">Online payment via BharatPe</option></select><div id="upiPanel" hidden style="text-align:center;padding:14px;background:#fff8e9;border-radius:12px;margin:12px 0"><strong>Cart subtotal: <span id="payTotal">₹0</span></strong><p class="hint">Confirm availability and final delivery charges with the kitchen before paying. Scan the QR using your UPI app and enter the confirmed amount.</p><img src="bharatpe-qr.webp" alt="BharatPe merchant payment QR" style="width:100%;max-width:300px;height:auto" onerror="this.hidden=true;document.getElementById('qrMissing').hidden=false"><p id="qrMissing" hidden>QR not available yet. Request the official QR on WhatsApp.</p><p class="hint">After payment, attach your screenshot in WhatsApp. Payment is verified manually by the kitchen.</p></div><button class="checkout" onclick="sendOrder()">SEND ORDER ON WHATSAPP</button>
+    <div class="hint">Delivery charges, if any, will be confirmed by the kitchen. Online payments are not automatically verified.</div>
   </section>
 </main>
 <div class="sticky-cart" aria-live="polite"><span id="stickySummary">0 items · ₹0</span><button onclick="document.querySelector('.cart').scrollIntoView({behavior:'smooth'})">VIEW CART</button></div><div id="toast" class="added-toast" role="status">Added to cart</div>
@@ -80,9 +80,10 @@ function renderCart(){
  host.appendChild(row);});
  if(!has){host.className='empty';host.textContent='Your cart is empty. Add something delicious!';}
  else host.className='';
- document.getElementById('total').textContent='₹'+total;
+ document.getElementById('total').textContent='₹'+total;document.getElementById('payTotal').textContent='₹'+total;
  const count=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('stickySummary').textContent=count+' item'+(count===1?'':'s')+' · ₹'+total;
 }
+function paymentView(){document.getElementById('upiPanel').hidden=document.getElementById('payment').value!=='upi';}
 function sendOrder(){
  const chosen=products.filter(p=>cart[p.id]);
  if(!chosen.length){alert('Please add at least one item to your cart.');return;}
@@ -95,6 +96,7 @@ function sendOrder(){
  chosen.forEach(p=>msg+=`• ${p.name} x ${cart[p.id]} = ₹${p.price*cart[p.id]}\n`);
  msg+=`\nTotal: ₹${total}\nName: ${name}\nCustomer phone: ${phone}\nAddress: ${address}\nLive location link: ${locationLink||'Not provided'}\nOrder type: ${document.getElementById('delivery').value}`;
  const notes=document.getElementById('notes').value.trim();if(notes)msg+=`\nInstructions: ${notes}`;
+ msg+='\nPayment method: '+(document.getElementById('payment').value==='upi'?'BharatPe UPI (payment not verified; screenshot to be shared after payment)':'Pay on delivery / pickup');
  msg+='\n\nPlease confirm availability and delivery charges.';
  window.open('https://wa.me/916388914549?text='+encodeURIComponent(msg),'_blank');
 }
